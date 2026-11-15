@@ -10,14 +10,14 @@
 
 ### 1. 导入所需的模块和对象
 from langchain_core.documents import Document
-# 每个 Document 对象主要包含两个部分：
-# page_content：文档的正文文本；
-# metadata：文档的附加信息，例如来源、编号、分类等。
+#每个 Document 对象主要包含两个部分：
+#   page_content：文档的正文文本；
+#   metadata：文档的附加信息，例如来源、编号、分类等。
 
 from langchain_redis import RedisConfig, RedisVectorStore
-# RedisConfig：用于配置 Redis 向量存储，例如 Redis 地址、索引名称等。
-# RedisVectorStore：LangChain 提供的 Redis 向量存储类，
-# 负责文档向量化后的存储，以及后续的相似度检索。
+    # RedisConfig：用于配置 Redis 向量存储，例如 Redis 地址、索引名称等。
+    # RedisVectorStore：LangChain 提供的 Redis 向量存储类，
+    # 负责文档向量化后的存储，以及后续的相似度检索。
 
 from rag.loader import load_knowledge   #导入加载、切分知识库的函数。该函数返回切分后的 Document 列表
 from rag.embedding import embeddings    #导入向量模型
@@ -48,8 +48,7 @@ for index, document in enumerate(chunks, start=1):
     # 遍历 Document 列表，为每个文本块生成从 1 开始的编号。
     # document 是一个 Document 对象，不是字符串。
 
-    document.metadata["segment_id"] = str(index)    # 在原有 metadata 的基础上添加 segment_id。
-    # 使用 str(index) 将编号转换成字符串。 这样可以保留 TextLoader 提供的 source 等已有元数据。
+    document.metadata["segment_id"] = str(index)    # ⭐在原有 metadata 的基础上添加 segment_id。
 
 documents = chunks  # 将编号后的 Document 列表赋值给 documents，后续 Redis 入库逻辑继续使用 documents。
 """
@@ -58,8 +57,7 @@ documents = chunks  # 将编号后的 Document 列表赋值给 documents，后�
     区分文档块：为每个文档块分配一个序号。
     辅助调试：检索结果返回后，可以查看命中了哪个文档块
     辅助追踪：结合 source，可以了解文档块来自哪个文件、对应哪个切分序号。
-"""
-"""
+~~~~~
 处理后的数据示例：
     [
         Document(
@@ -115,7 +113,7 @@ def build_knowledge_base():
     )
     return vector_store  # 返回向量存储对象RedisVectorStore，供后续操作使用
 
-"""from_documents() 负责从文档创建并写入向量存储；from_existing_index() 负责连接已有索引"""
+"""⭐from_documents() 负责从文档创建并写入向量存储；from_existing_index() 负责连接已有索引⭐"""
 
 ### 6. 连接 Redis 中已经存在的向量索引index（而不是重新将文档写入 Redis）
 # 如果你只想查询知识库，就可以连接已有索引，不必每次重新入库。
@@ -170,12 +168,12 @@ def retrieve_documents(question: str, k: int = 2) -> list[Document]:
         它会自动去其所属的 Redis 索引命名空间中执行向量相似度计算。
     """
 
-    ##7.1 连接 Redis 向量库
+    ## 7.1 连接 Redis 向量库
     vector_store = connect_knowledge_base()     # 连接 Redis 中已经存在的索引。
     #调用上一步,返回 RedisVectorStore 对象。这里不会重新加载知识库，也不会重新写入文档。
     # 注意：只有索引创建成功后，才能执行这一步。
 
-    #7.2 执行相似度检索
+    ## 7.2 执行相似度检索
     results = vector_store.similarity_search(
         query=question,
         k=k,
@@ -185,16 +183,16 @@ def retrieve_documents(question: str, k: int = 2) -> list[Document]:
 
 ### 8. 单独运行本文件时，测试知识库入库和检索功能
 if __name__ == "__main__":
-    #如果第一次执行，要主动创建向量存储，并将知识库文档写入 Redis。
-    # vector_store = build_knowledge_base()
+    ## 8.1如果第一次执行，要主动创建向量存储，并将知识库文档写入 Redis。
+    vector_store = build_knowledge_base()
 
     #如果非第一次执行，redis已有数据，则用
-    vector_store = connect_knowledge_base()
+    # vector_store = connect_knowledge_base()
 
-    # 第二步：测试刚刚写入的知识库能否正常检索。
+    ##8.2 第二步：测试刚刚写入的知识库能否正常检索。
     # 直接使用 build_knowledge_base() / connect_knowledge_base()返回的对象，不需要再次连接已有索引。
     results = vector_store.similarity_search(
-        query="FastAPI 是什么？",
+        query="RAG是什么？",
         k=2,
     )
     print(results)

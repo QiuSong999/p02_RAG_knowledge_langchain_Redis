@@ -22,7 +22,7 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnablePassthrough
 
 from langchain_core.runnables import RunnableLambda
-# 用于把普通 Python 函数包装成 LangChain 的 Runnable 对象
+    # 用于把普通 Python 函数包装成 LangChain 的 Runnable 对象
 
 from rag.retriever import retrieve_documents
 

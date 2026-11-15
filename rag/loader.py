@@ -2,6 +2,7 @@
 该模块负责：使用 TextLoader 读取知识库文件，
 并使用 LangChain 将文本切分成多个 Document。
 """
+
 """
 知识库加载模块。
     主要职责：
@@ -13,12 +14,12 @@
 from pathlib import Path    #Path 是 Python 标准库 pathlib 中的类，用来处理文件路径
 from langchain_community.document_loaders import TextLoader     #导入文本加载器
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-#导入 LangChain 的文本切分器(递归按字符分割文本)
-# RecursiveCharacterTextSplitter:作用是把较长的文本拆成较小的文本块，以便后续生成向量和检索
+    #导入 LangChain 的文本切分器(递归按字符分割文本)
+    # RecursiveCharacterTextSplitter:作用是把较长的文本拆成较小的文本块，以便后续生成向量和检索
 
 ### 1、定义文本加载切割函数
-# 函数最终返回切分后的 Document 列表
-# 流程：读取知识库文件 → 切分 Document → 返回 Document 列表
+#函数最终返回切分后的 Document 列表
+#流程：读取知识库文件 → 切分 Document → 返回 Document 列表
 def load_knowledge():
     """读取知识库，并返回切分后的 Document 列表"""
     ## 1.1 获取加载知识库的地址（非固定写死）
@@ -33,7 +34,6 @@ def load_knowledge():
     project_dir = rag_dir.parent    #获取 rag 文件夹的上一级目录，也就是项目根目录 p02_RAG_knowledge_langchain。
     knowledge_path = project_dir / "knowledge" / "knowledge.txt"    # 拼接出知识库文件knowledge.txt的完整路径
 
-    #~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     ## 1.2 使用 TextLoader 读取知识库内容
     loader = TextLoader(        #TextLoader： LangChain 提供的文本文件加载器，负责读取文本文件。
         str(knowledge_path),    #把知识库文件的路径对象转换成字符串。
@@ -65,18 +65,6 @@ def load_knowledge():
         documents[0].page_content	文件读取到的完整文本内容
         documents[0].metadata	    文件的附加信息，通常包含 source 文件路径
     """
-    """
-    TextLoader().load()文档加载器的方法和上一版本的方法区别：
-    
-    对比	                Path.read_text()	TextLoader().load()
-    ---                 ----------------     ------------------
-    所属	                Python 标准库	        LangChain
-    主要作用	            读取文件文本	        将文件加载为 LangChain 文档
-    返回类型	            str	                    list[Document]
-    是否自动创建Document	否	                       是
-    是否自动切分文本	    否	                       否
-    常见后续操作	        调用 split_text()	调用 split_documents()
-    """
 
     ## 1.3 创建 LangChain 文本切分器，设置切分规则
     text_splitter = RecursiveCharacterTextSplitter(     #RecursiveCharacterTextSplitter（递归字符文本切分器）
@@ -91,13 +79,7 @@ def load_knowledge():
 
     ## 1.4 利用利用文本切分器， 将 Document 切分成多个 Document（真正的切割）
     chunks = text_splitter.split_documents(documents)
-    # split_documents()接收Document列表。返回的仍然是 Document 列表。
-    """
-    和上一版本相比：
-     方法	                        输入类型	        返回类型	             作用
-     split_text(text)	             str		    list[str]      将字符串切分成多个字符串文本块
-     split_documents(documents)     list[Document]	list[Document] 将文档列表中的正文切分成多个 Document 文档块
-    """
+        #split_documents()接收Document列表。返回的仍然是 Document 列表。
 
     return chunks       # 返回切分后的 Document 列表，交给后续的向量入库流程。
     """
@@ -127,15 +109,5 @@ def load_knowledge():
             3. metadata 保存文档的附加信息，例如文件来源。
             4. 实际 metadata 的内容以 TextLoader 和文本切分器返回的结果为准。
     """
-    """
-    本文件流程:
-         knowledge.txt
-         知识库文件
-             ↓
-         read_text()
-         返回完整字符串 str
-             ↓
-         split_text(content)
-         返回 list[str]，即多个文本块
-    """
+
 

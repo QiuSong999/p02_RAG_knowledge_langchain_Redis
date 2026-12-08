@@ -27,7 +27,7 @@ load_dotenv()   #读取项目根目录下的 .env 文件
 
 ### 1、 创建 Embedding 模型对象
 embeddings = OpenAIEmbeddings(
-    model="text-embedding-v3",
+    model="qwen3.7-text-embedding-flash",
     api_key=os.getenv("dashscope_api_key"),
     base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
     check_embedding_ctx_length=False    #使用 OpenAIEmbeddings 对接非 OpenAI 官方、但兼容 OpenAI 接口的第三方大模型服务

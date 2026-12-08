@@ -31,12 +31,12 @@ load_dotenv()       # 读取 .env 中的环境变量
 
 ### 1. 创建聊天模型对象
 llm = ChatOpenAI(
-    model="qwen-plus",
-    api_key=os.getenv("dashscope_api_key"),
-    base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
-)
+        model="qwen3.8-flash",
+        api_key=os.getenv("dashscope_api_key"),
+        base_url="https://dashscope.aliyuncs.com/compatible-mode/v1",
+    )
 
-### 2. 创建检索器：根据用户问题，检索最相关的 2 个文档
+### 2. 把retriever.py定义的创建函数retrieve_documents包装成 LangChain 的 Runnable 对象，并将它命名为 retriever，供后面的 LCEL Chain 使用
 # ⭐使用 RunnableLambda 将 lambda 函数包装成 Runnable 对象，供 LCEL 链调用。
 retriever = RunnableLambda(         #RunnableLambda(...)：把这个retrieve_documents(question, k=2)   函数包装成 LangChain 的 Runnable 对象。
     lambda question: retrieve_documents(question, k=2)      #lambda question：定义一个匿名函数，接收一个参数 question，表示用户的问题。
@@ -60,7 +60,7 @@ prompt = ChatPromptTemplate.from_template(
     """
 )
 
-### 4. 定义文档格式化函数：只提取正文，避免把 metadata 等信息传给大模型
+### 4. 定义文档格式化函数：提取检索到的Document对象的content正文部分传给LLM，避免把 metadata 等信息传给大模型
 def format_docs(docs):  #docs是要上传的检索到的Document对象，它是一个 list[Document]
     return "\n\n".join(doc.page_content for doc in docs)
     #doc.page_content for doc in docs：生成器表达式，用于遍历 docs，每次取出一个Document的正文
@@ -86,14 +86,16 @@ def format_docs(docs):  #docs是要上传的检索到的Document对象，它是�
                 # 第一行
                 # 第二行
     """
+
+
 rag_chain = (
     {
         # 将用户问题传给检索函数，并把检索到的 Document 列表格式化成文本。
-        "context": retriever | format_docs,
+        "context": retriever | format_docs,     #content为数据库检索到的内容（文本格式）
         #format_docs 是普通函数，可以直接写在 LCEL 的 | 后面，由 LangChain 自动转换为 Runnable。
         "question": RunnablePassthrough(),  # 原样保留用户问题，作为提示词中的 question。
     }
-    | prompt
+    | prompt        #上面的字典content和question是提示词模板中的变量
     | llm
 )
 """
@@ -114,7 +116,7 @@ def generate_answer(question: str) -> str:
 
 if __name__ == '__main__':
     # print(generate_answer("你是谁"))
-    print(generate_answer("简单介绍RAG"))
+    print(generate_answer("公司成立于哪一年"))
 
 """
 对比	                    只检索	    RAG（检索 + 大模型）

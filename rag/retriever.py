@@ -19,14 +19,12 @@ from langchain_redis import RedisConfig, RedisVectorStore
     # RedisVectorStore：LangChain 提供的 Redis 向量存储类，
     # 负责文档向量化后的存储，以及后续的相似度检索。
 
-from rag.loader import load_knowledge   #导入加载、切分知识库的函数。该函数返回切分后的 Document 列表
-from rag.embedding import embeddings    #导入向量模型
+from rag.loader import load_knowledge   #★导入加载、切分知识库的函数。返回切分后的Document列表
+from rag.embedding import embeddings    #★导入向量模型
 
 
 ### 2. 加载知识库Document块
-chunks = load_knowledge()   #类型是 list[Document]
-# 引用 loader 文件中的 load_knowledge()，
-# 该函数现在返回的是切分好的 Document 对象列表，而不是字符串列表。
+chunks = load_knowledge()   #引用文档加载切分函数，返回的类型是 list[Document]
 """
 此时：
     chunks = [
@@ -42,17 +40,25 @@ chunks = load_knowledge()   #类型是 list[Document]
     ]
 """
 
-### 3. 为每个 Document 文档块的 元数据 添加一个 segment_id 字段
-# 需要为每个 Document 添加 segment_id，标识文本块的编号。
+### 3. 为每个 Document 文档块的元数据(metadata) 添加一个 segment_id 字段
+#⭐segment_id 的主要作用是：给知识库中的每一个文本块分配一个唯一标识，方便后续识别、管理和追踪。
+"""
+不添加 segment_id，也不影响 RAG 的核心功能正常运行。属于额外的业务元数据，方便以后：
+    - 识别和追踪文本块。
+    - 排查检索结果。
+    - 管理文档片段。
+"""
 for index, document in enumerate(chunks, start=1):
     # 遍历 Document 列表，为每个文本块生成从 1 开始的编号。
-    # document 是一个 Document 对象，不是字符串。
+    # document是 [Document]对象。
 
-    document.metadata["segment_id"] = str(index)    # ⭐在原有 metadata 的基础上添加 segment_id。
+    document.metadata["segment_id"] = str(index)
+    # 对原有 metadata 的字典添加 "segment_id":index 键值对。
 
 documents = chunks  # 将编号后的 Document 列表赋值给 documents，后续 Redis 入库逻辑继续使用 documents。
 """
-每个切分后的文档块分配一个标识，方便区分和追踪不同的文档块
+⭐⭐
+为分割好的列表中的每个Document对象 的元数据(metadata) 添加一个 segment_id 字段，方便区分和追踪不同的文档块
 作用：
     区分文档块：为每个文档块分配一个序号。
     辅助调试：检索结果返回后，可以查看命中了哪个文档块
@@ -78,7 +84,7 @@ documents = chunks  # 将编号后的 Document 列表赋值给 documents，后�
     ]
     
     注意：
-        1. page_content 不需要重新生成，保留原来的文本内容。
+        1. page_content 保留原来的文本内容。
         2. metadata 原有的 source 等字段继续保留。
         3. segment_id 是本项目额外添加的文本块编号。
         4. documents 仍然是 list[Document]，可以直接交给 RedisVectorStore。
@@ -87,18 +93,19 @@ documents = chunks  # 将编号后的 Document 列表赋值给 documents，后�
 
 ### 4. 创建 Redis 配置对象
 config = RedisConfig(
-    index_name="rag_v3_knowledge",           # 指定本项目 V3 使用的向量索引名称
+    index_name="p02PAGRedis_knowledge",           #⭐指定本项目使用的向量索引名称(自动是键名的前缀)
     redis_url="redis://192.168.88.130:6379"  # Redis 服务器的连接地址
 )
 #如果我们在创建 RedisConfig 时没有显式指定 key_prefix（键名前缀），它就会自动默认将 key_prefix 设置为与 index_name 完全相同
 """
 127.0.0.1:6379> keys *
-rag_v3_knowledge:01M56CX233W8HG7QK7Y74VXJKG     #rag_v3_knowledge是键的前缀
-rag_v3_knowledge:01M56CX233W8HG7QK7Y74VXJKF     #输出的整体是键
-rag_v3_knowledge:01M56CX233W8HG7QK7Y74VXJKH
-rag_v3_knowledge:01M56CX233W8HG7QK7Y74VXJKJ
+p02PAGRedis_knowledge:01M56CX233W8HG7QK7Y74VXJKG     #p02PAGRedis_knowledge是键的前缀
+p02PAGRedis_knowledge:01M56CX233W8HG7QK7Y74VXJKF     #输出的整体是键
+p02PAGRedis_knowledge:01M56CX233W8HG7QK7Y74VXJKH
+p02PAGRedis_knowledge:01M56CX233W8HG7QK7Y74VXJKJ
+……
 127.0.0.1:6379> FT._LIST
-rag_v3_knowledge    #这查看的才是索引，只不过设置索引的后，默认键名前缀和索引保持相同
+p02PAGRedis_knowledge    #这查看的才是索引，只不过设置索引的后，默认键名前缀和索引保持相同
 """
 
 ### 5. 定义创建 Redis 向量存储并写入文档的函数
@@ -113,14 +120,14 @@ def build_knowledge_base():
     )
     return vector_store  # 返回向量存储对象RedisVectorStore，供后续操作使用
 
-"""⭐from_documents() 负责从文档创建并写入向量存储；from_existing_index() 负责连接已有索引⭐"""
+"""⭐.from_documents() 负责从文档创建并写入向量存储；   .from_existing_index() 负责连接已有索引⭐"""
 
 ### 6. 连接 Redis 中已经存在的向量索引index（而不是重新将文档写入 Redis）
 # 如果你只想查询知识库，就可以连接已有索引，不必每次重新入库。
 def connect_knowledge_base():
     # 连接已有索引，不重新写入整批文档。
     vector_store = RedisVectorStore.from_existing_index(
-        index_name="rag_v3_knowledge",
+        index_name="p02PAGRedis_knowledge",
         embedding=embeddings,
         redis_url="redis://192.168.88.130:6379",
     )
@@ -150,7 +157,7 @@ from_existing_index() 用于连接已有索引，不会像 from_documents() 那�
 
 ### 7. 根据用户问题检索相关文档
 def retrieve_documents(question: str, k: int = 2) -> list[Document]:
-    """根据问题检索最相关的 k 个文本块。"""
+    """根据问题检索最相关的 k 个Docuent对象，返回的是list[Document]。"""
     """
     根据用户的问题，在向量数据库中检索最相关的 k 个文本块。
     参数解释:
@@ -170,7 +177,7 @@ def retrieve_documents(question: str, k: int = 2) -> list[Document]:
 
     ## 7.1 连接 Redis 向量库
     vector_store = connect_knowledge_base()     # 连接 Redis 中已经存在的索引。
-    #调用上一步,返回 RedisVectorStore 对象。这里不会重新加载知识库，也不会重新写入文档。
+    #调用上面的函数,返回 RedisVectorStore 对象。这里不会重新加载知识库，也不会重新写入文档。
     # 注意：只有索引创建成功后，才能执行这一步。
 
     ## 7.2 执行相似度检索
@@ -192,7 +199,7 @@ if __name__ == "__main__":
     ##8.2 第二步：测试刚刚写入的知识库能否正常检索。
     # 直接使用 build_knowledge_base() / connect_knowledge_base()返回的对象，不需要再次连接已有索引。
     results = vector_store.similarity_search(
-        query="RAG是什么？",
+        query="公司成立于哪一年？",
         k=2,
     )
     print(results)
@@ -213,8 +220,8 @@ if __name__ == "__main__":
 
 
     # 逐个遍历查询到的检索结果，检查返回的 Document 对象。
-    for index, result in enumerate(results, start=1):
-        print(f"\n--- 第 {index} 个检索结果 ---")
-        print("数据类型：", type(result))
-        print("文本内容：", result.page_content)
-        print("元数据：", result.metadata)
+    # for index, result in enumerate(results, start=1):
+    #     print(f"\n--- 第 {index} 个检索结果 ---")
+    #     print("数据类型：", type(result))
+    #     print("文本内容：", result.page_content)
+    #     print("元数据：", result.metadata)
